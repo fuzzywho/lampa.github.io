@@ -1,0 +1,206 @@
+/* UA Online — личный плагин Lampa: UAKino, UAFIX, Eneyida (ES5) */
+(function () {
+  'use strict';
+  if (window.ua_online_ready) return;
+  window.ua_online_ready = true;
+
+  // ---------- НАСТРОЙКИ ----------
+  // Прокси нужен только в браузере/на ТВ без native-запросов. Пример: 'https://your-proxy.example/'
+  // Запрос будет вида PROXY + полный_url. Оставьте '' если не нужен.
+  var PROXY = Lampa.Storage.get('ua_online_proxy', '') || '';
+
+  // Селекторы — при смене вёрстки сайта правятся здесь.
+  var SOURCES = [
+    {
+      name: 'UAKino',
+      base: 'https://uakino.me',
+      search: function (b, q) { return b + '/index.php?do=search&subaction=search&story=' + encodeURIComponent(q); },
+      item: '.movie-item, .short-item',
+      link: 'a.movie-title, .movie-title a, a.short_title, h2 a'
+    },
+    {
+      name: 'UAFIX',
+      base: 'https://uafix.net',
+      search: function (b, q) { return b + '/index.php?do=search&subaction=search&story=' + encodeURIComponent(q); },
+      item: '.short, .movie-item, .short-item, article',
+      link: 'a.short_title, .th-title a, .movie-title a, h2 a, h3 a'
+    },
+    {
+      name: 'Eneyida',
+      base: 'https://eneyida.tv',
+      search: function (b, q) { return b + '/index.php?do=search&subaction=search&story=' + encodeURIComponent(q); },
+      item: 'article.short, .short',
+      link: 'a.short_title, h2 a, a'
+    }
+  ];
+
+  // ---------- СЕТЬ ----------
+  function request(url, ok, fail) {
+    var net = new Lampa.Reguest();
+    var useNative = Lampa.Platform.is('android') || Lampa.Platform.is('apple');
+    var full = (!useNative && PROXY) ? PROXY + url : url;
+    var fn = useNative ? 'native' : 'silent';
+    net[fn](full, function (data) {
+      ok(typeof data === 'string' ? data : JSON.stringify(data));
+    }, function () { fail && fail(); }, false, { dataType: 'text' });
+  }
+
+  function dom(html) { return new DOMParser().parseFromString(html, 'text/html'); }
+
+  function abs(href, base) {
+    if (!href) return '';
+    if (/^https?:/.test(href)) return href;
+    if (href.indexOf('//') === 0) return 'https:' + href;
+    return base.replace(/\/$/, '') + (href.charAt(0) === '/' ? '' : '/') + href;
+  }
+
+  // ---------- ПОИСК ----------
+  function search(src, movie, cb) {
+    var q = movie.title || movie.name || movie.original_title;
+    request(src.search(src.base, q), function (html) {
+      var doc = dom(html), out = [], seen = {};
+      var items = doc.querySelectorAll(src.item);
+      for (var i = 0; i < items.length; i++) {
+        var a = items[i].querySelector(src.link);
+        if (!a) continue;
+        var href = abs(a.getAttribute('href'), src.base);
+        var title = (a.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!href || !title || seen[href]) continue;
+        seen[href] = 1;
+        out.push({ title: title, url: href });
+      }
+      cb(out);
+    }, function () { cb(null); });
+  }
+
+  // ---------- ПЛЕЕР ----------
+  function findIframe(html, base) {
+    var doc = dom(html), frames = doc.querySelectorAll('iframe');
+    var best = '';
+    for (var i = 0; i < frames.length; i++) {
+      var s = frames[i].getAttribute('src') || frames[i].getAttribute('data-src') || '';
+      if (!s) continue;
+      s = abs(s, base);
+      if (/ashdi|tortuga|player|embed|vod|moonanime|ua-film/i.test(s)) return s;
+      if (!best) best = s;
+    }
+    return best;
+  }
+
+  // Достаёт file из Playerjs: либо строка-ссылка, либо JSON-плейлист
+  function extractFile(html) {
+    var m = html.match(/file\s*:\s*(['"])(\[[\s\S]*?\])\1/);
+    if (m) {
+      try { return JSON.parse(m[2].replace(/\\\//g, '/').replace(/\\"/g, '"')); } catch (e) {
+        try { return JSON.parse(m[2]); } catch (e2) { /* ниже */ }
+      }
+    }
+    m = html.match(/file\s*:\s*["']([^"']+)["']/);
+    return m ? m[1].replace(/\\\//g, '/') : null;
+  }
+
+  // "[1080p]url,[720p]url" -> [{title,url}] или просто url
+  function qualities(str) {
+    var re = /\[([^\]]+)\]\s*(https?:[^\s,]+)/g, m, list = [];
+    while ((m = re.exec(str))) list.push({ title: m[1], url: m[2] });
+    return list.length ? list : [{ title: 'Відео', url: str }];
+  }
+
+  function play(title, str, siblings) {
+    var q = qualities(str);
+    var url = q[q.length ? 0 : 0].url;
+    var video = { title: title, url: url };
+    if (q.length > 1) {
+      video.quality = {};
+      q.forEach(function (x) { video.quality[x.title] = x.url; });
+    }
+    if (siblings && siblings.length > 1) {
+      var pl = siblings.map(function (s) {
+        var qq = qualities(s.file);
+        return { title: s.title, url: qq[0].url };
+      });
+      Lampa.Player.playlist(pl);
+    }
+    Lampa.Player.play(video);
+  }
+
+  // Рекурсивный выбор: озвучка -> сезон -> серия (структура определяется данными)
+  function browse(node, title, back) {
+    if (typeof node === 'string') return play(title, node);
+    var leafs = [], folders = [];
+    node.forEach(function (n) { (n.folder ? folders : leafs).push(n); });
+
+    var items = node.map(function (n, i) {
+      return { title: n.title || ('#' + (i + 1)), index: i };
+    });
+    Lampa.Select.show({
+      title: title,
+      items: items,
+      onBack: back,
+      onSelect: function (a) {
+        var n = node[a.index];
+        var again = function () { browse(node, title, back); };
+        if (n.folder) browse(n.folder, n.title, again);
+        else play(n.title, n.file, leafs);
+      }
+    });
+  }
+
+  function openPage(src, item, back) {
+    Lampa.Loading.start(function () { Lampa.Loading.stop(); });
+    request(item.url, function (html) {
+      var frame = findIframe(html, src.base);
+      if (!frame) { Lampa.Loading.stop(); return Lampa.Noty.show('Плеєр не знайдено на сторінці'); }
+      request(frame, function (fhtml) {
+        Lampa.Loading.stop();
+        var file = extractFile(fhtml);
+        if (!file) return Lampa.Noty.show('Не вдалося розібрати плеєр');
+        browse(file, item.title, back);
+      }, function () { Lampa.Loading.stop(); Lampa.Noty.show('Помилка завантаження плеєра'); });
+    }, function () { Lampa.Loading.stop(); Lampa.Noty.show('Помилка завантаження сторінки'); });
+  }
+
+  // ---------- ГЛАВНЫЙ ПОТОК ----------
+  function start(movie) {
+    var chooseSource = function () {
+      Lampa.Select.show({
+        title: 'Онлайн (UA)',
+        items: SOURCES.map(function (s, i) { return { title: s.name, index: i }; }),
+        onBack: function () { Lampa.Controller.toggle('content'); },
+        onSelect: function (a) {
+          var src = SOURCES[a.index];
+          Lampa.Loading.start(function () { Lampa.Loading.stop(); });
+          search(src, movie, function (res) {
+            Lampa.Loading.stop();
+            if (!res) return Lampa.Noty.show(src.name + ': помилка пошуку');
+            if (!res.length) return Lampa.Noty.show(src.name + ': нічого не знайдено');
+            var showResults = function () {
+              Lampa.Select.show({
+                title: src.name,
+                items: res.map(function (r, i) { return { title: r.title, index: i }; }),
+                onBack: chooseSource,
+                onSelect: function (b) { openPage(src, res[b.index], showResults); }
+              });
+            };
+            showResults();
+          });
+        }
+      });
+    };
+    chooseSource();
+  }
+
+  // ---------- КНОПКА В КАРТОЧКЕ ----------
+  function addButton(e) {
+    var btn = $('<div class="full-start__button selector view--ua_online"><span>Онлайн (UA)</span></div>');
+    btn.on('hover:enter', function () { start(e.data.movie); });
+    var root = e.object.activity.render();
+    var torrent = root.find('.view--torrent');
+    if (torrent.length) torrent.after(btn);
+    else root.find('.full-start-new__buttons, .full-start__buttons').first().append(btn);
+  }
+
+  Lampa.Listener.follow('full', function (e) {
+    if (e.type === 'complete') addButton(e);
+  });
+})();
