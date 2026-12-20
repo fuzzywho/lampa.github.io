@@ -217,14 +217,28 @@
     try { if (Lampa.Controller.enabled().name === 'full_start') Lampa.Controller.toggle('full_start'); } catch (err) {}
   }
 
+  var DEBUG = true; // после того как кнопка заработает, поставьте false
+
   function init() {
     Lampa.Listener.follow('full', function (e) {
+      var render = null, info = '';
+      try {
+        render = e.object.activity.render();
+        info = ' torrent=' + render.find('.view--torrent').length +
+               ' trailer=' + render.find('.view--trailer').length +
+               ' buttons=' + render.find('.full-start__button').length;
+      } catch (err) { info = ' render-error'; }
+      if (DEBUG) Lampa.Noty.show('UA v4: ' + e.type + info);
+
       if (e.type === 'complite' || e.type === 'complete') {
-        try { addButton(e); } catch (err) { console.log('UA Online: button error', err); }
+        try { addButton(e); } catch (err) {
+          console.log('UA Online: button error', err);
+          if (DEBUG) Lampa.Noty.show('UA Online помилка: ' + (err && err.message));
+        }
       }
     });
-    console.log('UA Online: loaded');
-    Lampa.Noty.show('UA Online v3 завантажено');
+    console.log('UA Online v4: loaded');
+    Lampa.Noty.show('UA Online v4 завантажено');
   }
 
   if (window.appready) init();
