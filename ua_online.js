@@ -20,11 +20,13 @@
       link: 'a.movie-title, .movie-title a, a.short_title, h2 a'
     },
     {
-      name: 'UAFIX',
-      base: 'https://uafix.net',
-      search: function (b, q) { return b + '/index.php?do=search&subaction=search&story=' + encodeURIComponent(q); },
-      item: '.short, .movie-item, .short-item, article',
-      link: 'a.short_title, .th-title a, .movie-title a, h2 a, h3 a'
+        name: 'UAFIX',
+        base: 'https://uafix.net',
+        search: function (b, q) {
+            return b + '/index.php?do=search&subaction=search&story=' + encodeURIComponent(q);
+        },
+        item: '.sres-wrap',
+        link: 'h2 a'
     },
     {
       name: 'Eneyida',
