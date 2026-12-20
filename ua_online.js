@@ -201,7 +201,7 @@
     if (root.find('.view--ua_online').length) return;
 
     // класс view--online — штатный для онлайн-источников: по нему Lampa включает кнопку в меню «Джерело»
-    var btn = $('<div class="full-start__button selector view--online view--ua_online">' + ICON + '<span>Онлайн (UA)</span></div>');
+    var btn = $('<div class="full-start__button selector view--ua_online">' + ICON + '<span>Онлайн (UA)</span></div>');
     btn.on('hover:enter', function () { start(e.data.movie); });
 
     var torrent = root.find('.view--torrent').first();
@@ -214,17 +214,17 @@
     else if (tries < 5) return setTimeout(function () { addButton(e, tries + 1); }, 300);
     else return Lampa.Noty.show('UA Online: не знайдено блок кнопок');
 
-    try { Lampa.Controller.toggle(Lampa.Controller.enabled().name); } catch (err) {}
+    try { if (Lampa.Controller.enabled().name === 'full_start') Lampa.Controller.toggle('full_start'); } catch (err) {}
   }
 
   function init() {
     Lampa.Listener.follow('full', function (e) {
-      if (e.type === 'complete' || e.type === 'complite') {
+      if (e.type === 'complite' || e.type === 'complete') {
         try { addButton(e); } catch (err) { console.log('UA Online: button error', err); }
       }
     });
     console.log('UA Online: loaded');
-    Lampa.Noty.show('UA Online завантажено');
+    Lampa.Noty.show('UA Online v3 завантажено');
   }
 
   if (window.appready) init();
