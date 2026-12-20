@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   if (typeof Lampa === 'undefined') return;
-  if (window.ua_online_ver >= 5) return;
-  window.ua_online_ver = 5;
+  if (window.ua_online_ver >= 6) return;
+  window.ua_online_ver = 6;
 
   // ---------- НАСТРОЙКИ ----------
   // Прокси нужен только в браузере/на ТВ без native-запросов. Пример: 'https://your-proxy.example/'
@@ -57,20 +57,51 @@
   }
 
   // ---------- ПОИСК ----------
+  var TITLE_SEL = '.short_title, .short-title, .movie-title, .th-title, .poster__title, [class*="title"], h2, h3';
+  var BADGE = /^[+\-]?\d+\s|FHD|\b\d{3,4}p\b|серія|сезон/i;
+
+  function clean(t) { return (t || '').replace(/\s+/g, ' ').trim(); }
+
+  function itemTitle(item, a) {
+    var cand = [], el = item.querySelector(TITLE_SEL), img = item.querySelector('img');
+    if (el) cand.push(clean(el.textContent));
+    if (img) cand.push(clean(img.getAttribute('alt')));
+    cand.push(clean(a.getAttribute('title')));
+    cand.push(clean(a.textContent));
+    for (var i = 0; i < cand.length; i++) if (cand[i] && !BADGE.test(cand[i])) return cand[i];
+    return cand[0] || '';
+  }
+
+  function norm(t) { return (t || '').toLowerCase().replace(/[^a-zа-яіїєґ0-9]+/g, ' ').trim(); }
+
   function search(src, movie, cb) {
     var q = movie.title || movie.name || movie.original_title;
+    var year = parseInt(((movie.release_date || movie.first_air_date || '') + '').slice(0, 4), 10) || 0;
+    var names = [norm(movie.title || movie.name), norm(movie.original_title || movie.original_name)].filter(Boolean);
+
     request(src.search(src.base, q), function (html) {
       var doc = dom(html), out = [], seen = {};
       var items = doc.querySelectorAll(src.item);
       for (var i = 0; i < items.length; i++) {
-        var a = items[i].querySelector(src.link);
+        var links = items[i].querySelectorAll('a[href]'), a = null;
+        for (var k = 0; k < links.length; k++) {
+          var h = links[k].getAttribute('href') || '';
+          if (/\.html?$|\/\d+-[^\/]+/.test(h)) { a = links[k]; break; }
+        }
+        if (!a) a = items[i].querySelector(src.link);
         if (!a) continue;
         var href = abs(a.getAttribute('href'), src.base);
-        var title = (a.textContent || '').replace(/\s+/g, ' ').trim();
+        var title = itemTitle(items[i], a);
         if (!href || !title || seen[href]) continue;
         seen[href] = 1;
-        out.push({ title: title, url: href });
+        var ym = (items[i].textContent || '').match(/\b(19|20)\d{2}\b/);
+        var y = ym ? parseInt(ym[0], 10) : 0;
+        var n = norm(title), score = 0;
+        names.forEach(function (x) { if (n === x) score += 3; else if (n.indexOf(x) === 0 || x.indexOf(n) === 0) score += 2; else if (n.indexOf(x) >= 0) score += 1; });
+        if (year && y === year) score += 2;
+        out.push({ title: title + (y ? ' (' + y + ')' : ''), url: href, score: score });
       }
+      out.sort(function (p, q2) { return q2.score - p.score; });
       cb(out);
     }, function () { cb(null); });
   }
@@ -158,7 +189,7 @@
         var file = extractFile(fhtml);
         if (!file) return Lampa.Noty.show('Не вдалося розібрати плеєр');
         browse(file, item.title, back);
-      }, function () { Lampa.Loading.stop(); Lampa.Noty.show('Помилка завантаження плеєра'); });
+      }, function () { Lampa.Loading.stop(); Lampa.Noty.show('Помилка плеєра: ' + frame, { time: 10000 }); console.log('UA Online player url:', frame); });
     }, function () { Lampa.Loading.stop(); Lampa.Noty.show('Помилка завантаження сторінки'); });
   }
 
@@ -217,7 +248,7 @@
     try { if (Lampa.Controller.enabled().name === 'full_start') Lampa.Controller.toggle('full_start'); } catch (err) {}
   }
 
-  var DEBUG = true; // после того как кнопка заработает, поставьте false
+  var DEBUG = false; // true — показывать диагностику при открытии карточки
 
   function init() {
     Lampa.Listener.follow('full', function (e) {
@@ -228,7 +259,7 @@
                ' trailer=' + render.find('.view--trailer').length +
                ' buttons=' + render.find('.full-start__button').length;
       } catch (err) { info = ' render-error'; }
-      if (DEBUG) Lampa.Noty.show('UA v5: ' + e.type + info, { time: 6000 });
+      if (DEBUG) Lampa.Noty.show('UA v6: ' + e.type + info, { time: 6000 });
 
       if (e.type === 'complite' || e.type === 'complete') {
         try { addButton(e); } catch (err) {
@@ -237,8 +268,8 @@
         }
       }
     });
-    console.log('UA Online v5: loaded');
-    setTimeout(function () { Lampa.Noty.show('UA Online v5 завантажено', { time: 6000 }); }, 1000);
+    console.log('UA Online v6: loaded');
+    setTimeout(function () { Lampa.Noty.show('UA Online v6 завантажено', { time: 6000 }); }, 1000);
   }
 
   if (window.appready) init();
