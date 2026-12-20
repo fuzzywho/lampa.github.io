@@ -8,7 +8,11 @@
   // ---------- НАСТРОЙКИ ----------
   // Прокси нужен только в браузере/на ТВ без native-запросов. Пример: 'https://your-proxy.example/'
   // Запрос будет вида PROXY + полный_url. Оставьте '' если не нужен.
-  function getProxy() { return Lampa.Storage.get('ua_online_proxy', '') || ''; }
+  var PROXY = 'https://twilight-term-87c8.20dimon4ikos04.workers.dev/?';
+
+  function getProxy() {
+      return Lampa.Storage.get('ua_online_proxy', PROXY) || PROXY;
+  }
 
   // Селекторы — при смене вёрстки сайта правятся здесь.
   var SOURCES = [
@@ -42,7 +46,7 @@
     var net = new Lampa.Reguest();
     var useNative = Lampa.Platform.is('android') || Lampa.Platform.is('apple');
     var proxy = getProxy();
-    var full = (!useNative && proxy) ? proxy + url : url;
+    var full = proxy ? proxy + url : url;
     var fn = useNative ? 'native' : 'silent';
     net[fn](full, function (data) {
       ok(typeof data === 'string' ? data : JSON.stringify(data));
@@ -281,7 +285,7 @@
       }
     });
     console.log('UA Online v6: loaded');
-    setTimeout(function () { Lampa.Noty.show('UA Online v7 завантажено', { time: 6000 }); }, 1000);
+    setTimeout(function () { Lampa.Noty.show('UA Online v8 завантажено', { time: 6000 }); }, 1000);
   }
 
   if (window.appready) init();
