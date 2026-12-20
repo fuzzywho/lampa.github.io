@@ -1,9 +1,9 @@
 /* UA Online — личный плагин Lampa: UAKino, UAFIX, Eneyida (ES5) */
 (function () {
   'use strict';
-  if (window.ua_online_ready) return;
-  window.ua_online_ready = true;
   if (typeof Lampa === 'undefined') return;
+  if (window.ua_online_ver >= 5) return;
+  window.ua_online_ver = 5;
 
   // ---------- НАСТРОЙКИ ----------
   // Прокси нужен только в браузере/на ТВ без native-запросов. Пример: 'https://your-proxy.example/'
@@ -228,7 +228,7 @@
                ' trailer=' + render.find('.view--trailer').length +
                ' buttons=' + render.find('.full-start__button').length;
       } catch (err) { info = ' render-error'; }
-      if (DEBUG) Lampa.Noty.show('UA v4: ' + e.type + info);
+      if (DEBUG) Lampa.Noty.show('UA v5: ' + e.type + info, { time: 6000 });
 
       if (e.type === 'complite' || e.type === 'complete') {
         try { addButton(e); } catch (err) {
@@ -237,8 +237,8 @@
         }
       }
     });
-    console.log('UA Online v4: loaded');
-    Lampa.Noty.show('UA Online v4 завантажено');
+    console.log('UA Online v5: loaded');
+    setTimeout(function () { Lampa.Noty.show('UA Online v5 завантажено', { time: 6000 }); }, 1000);
   }
 
   if (window.appready) init();
