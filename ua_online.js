@@ -85,13 +85,23 @@
       var doc = dom(html), out = [], seen = {};
       var items = doc.querySelectorAll(src.item);
       for (var i = 0; i < items.length; i++) {
-        var links = items[i].querySelectorAll('a[href]'), a = null;
-        for (var k = 0; k < links.length; k++) {
+      var links = items[i].querySelectorAll('a[href]'), a = null;
+      
+      // Если сама карточка является ссылкой (UAFIX)
+      if (items[i].tagName === 'A' && items[i].getAttribute('href')) {
+          a = items[i];
+      }
+      
+      for (var k = 0; !a && k < links.length; k++) {
           var h = links[k].getAttribute('href') || '';
-          if (/\.html?$|\/\d+-[^\/]+/.test(h)) { a = links[k]; break; }
-        }
-        if (!a) a = items[i].querySelector(src.link);
-        if (!a) continue;
+          if (/\.html?$|\/\d+-[^\/]+/.test(h)) {
+              a = links[k];
+              break;
+          }
+      }
+      
+      if (!a) a = items[i].querySelector(src.link);
+      if (!a) continue;
         var href = abs(a.getAttribute('href'), src.base);
         var title = itemTitle(items[i], a);
         if (!href || !title || seen[href]) continue;
