@@ -3,11 +3,12 @@
   'use strict';
   if (window.ua_online_ready) return;
   window.ua_online_ready = true;
+  if (typeof Lampa === 'undefined') return;
 
   // ---------- НАСТРОЙКИ ----------
   // Прокси нужен только в браузере/на ТВ без native-запросов. Пример: 'https://your-proxy.example/'
   // Запрос будет вида PROXY + полный_url. Оставьте '' если не нужен.
-  var PROXY = Lampa.Storage.get('ua_online_proxy', '') || '';
+  function getProxy() { return Lampa.Storage.get('ua_online_proxy', '') || ''; }
 
   // Селекторы — при смене вёрстки сайта правятся здесь.
   var SOURCES = [
@@ -38,7 +39,8 @@
   function request(url, ok, fail) {
     var net = new Lampa.Reguest();
     var useNative = Lampa.Platform.is('android') || Lampa.Platform.is('apple');
-    var full = (!useNative && PROXY) ? PROXY + url : url;
+    var proxy = getProxy();
+    var full = (!useNative && proxy) ? proxy + url : url;
     var fn = useNative ? 'native' : 'silent';
     net[fn](full, function (data) {
       ok(typeof data === 'string' ? data : JSON.stringify(data));
@@ -200,7 +202,16 @@
     else root.find('.full-start-new__buttons, .full-start__buttons').first().append(btn);
   }
 
-  Lampa.Listener.follow('full', function (e) {
-    if (e.type === 'complete') addButton(e);
-  });
+  function init() {
+    Lampa.Listener.follow('full', function (e) {
+      if (e.type === 'complete') {
+        try { addButton(e); } catch (err) { console.log('UA Online: button error', err); }
+      }
+    });
+    console.log('UA Online: loaded');
+    Lampa.Noty.show('UA Online завантажено');
+  }
+
+  if (window.appready) init();
+  else Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') init(); });
 })();
