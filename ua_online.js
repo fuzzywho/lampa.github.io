@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   if (typeof Lampa === 'undefined') return;
-  if (window.ua_online_ver >= 6) return;
-  window.ua_online_ver = 6;
+  if (window.ua_online_ver >= 7) return;
+  window.ua_online_ver = 7;
 
   // ---------- НАСТРОЙКИ ----------
   // Прокси нужен только в браузере/на ТВ без native-запросов. Пример: 'https://your-proxy.example/'
@@ -12,6 +12,7 @@
 
   function getProxy() {
       return Lampa.Storage.get('ua_online_proxy', PROXY) || PROXY;
+      var UAFIX_PROXY = 'https://uaonline.duckdns.org:20432/proxy?url=';
   }
 
   // Селекторы — при смене вёрстки сайта правятся здесь.
@@ -42,17 +43,40 @@
   ];
 
   // ---------- СЕТЬ ----------
+  function askToken(done) {
+    Lampa.Input.edit({ title: 'UAFIX токен', value: '', free: true, nosave: true }, function (v) {
+      v = (v || '').trim();
+      if (v) Lampa.Storage.set('ua_online_token', v);
+      try { Lampa.Controller.toggle('content'); } catch (e) {}
+      done && done(!!v);
+    });
+  }
+
   function request(url, ok, fail) {
     var net = new Lampa.Reguest();
     var useNative = Lampa.Platform.is('android') || Lampa.Platform.is('apple');
-    var proxy = getProxy();
-    var full = proxy ? proxy + url : url;
     var fn = useNative ? 'native' : 'silent';
+    var params = { dataType: 'text' };
+    var full;
+
+    if (/^https:\/\/(www\.)?uafix\.net\//.test(url)) {
+      var token = Lampa.Storage.get('ua_online_token', '');
+      if (!token) {
+        return askToken(function (got) {
+          if (got) request(url, ok, fail); else fail && fail();
+        });
+      }
+      full = UAFIX_PROXY + encodeURIComponent(url);
+      params.headers = { 'X-Proxy-Token': token };
+    } else {
+      var proxy = getProxy();
+      full = proxy ? proxy + url : url;
+    }
+
     net[fn](full, function (data) {
       ok(typeof data === 'string' ? data : JSON.stringify(data));
-    }, function () { fail && fail(); }, false, { dataType: 'text' });
+    }, function () { fail && fail(); }, false, params);
   }
-
   function dom(html) { return new DOMParser().parseFromString(html, 'text/html'); }
 
   function abs(href, base) {
@@ -285,7 +309,7 @@
       }
     });
     console.log('UA Online v6: loaded');
-    setTimeout(function () { Lampa.Noty.show('UA Online v8 завантажено', { time: 6000 }); }, 1000);
+    setTimeout(function () { Lampa.Noty.show('UA Online v7 завантажено', { time: 6000 }); }, 1000);
   }
 
   if (window.appready) init();
