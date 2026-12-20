@@ -193,18 +193,29 @@
   }
 
   // ---------- КНОПКА В КАРТОЧКЕ ----------
-  function addButton(e) {
+  function addButton(e, tries) {
+    tries = tries || 0;
+    var root = e.object.activity.render();
+    if (root.find('.view--ua_online').length) return;
+
     var btn = $('<div class="full-start__button selector view--ua_online"><span>Онлайн (UA)</span></div>');
     btn.on('hover:enter', function () { start(e.data.movie); });
-    var root = e.object.activity.render();
-    var torrent = root.find('.view--torrent');
-    if (torrent.length) torrent.after(btn);
-    else root.find('.full-start-new__buttons, .full-start__buttons').first().append(btn);
+
+    var anchor = root.find('.view--torrent, .view--trailer, .button--play, .full-start__button').first();
+    var box = root.find('.full-start-new__buttons, .full-start__buttons, .buttons--container').first();
+
+    if (anchor.length) anchor.after(btn);
+    else if (box.length) box.append(btn);
+    else if (tries < 5) return setTimeout(function () { addButton(e, tries + 1); }, 300);
+    else return Lampa.Noty.show('UA Online: не знайдено блок кнопок');
+
+    // даём Lampa пересобрать навигацию по кнопкам
+    try { Lampa.Controller.toggle(Lampa.Controller.enabled().name); } catch (err) {}
   }
 
   function init() {
     Lampa.Listener.follow('full', function (e) {
-      if (e.type === 'complete') {
+      if (e.type === 'complete' || e.type === 'complite') {
         try { addButton(e); } catch (err) { console.log('UA Online: button error', err); }
       }
     });
