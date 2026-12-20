@@ -281,7 +281,7 @@
       }
     });
     console.log('UA Online v6: loaded');
-    setTimeout(function () { Lampa.Noty.show('UA Online v6 завантажено', { time: 6000 }); }, 1000);
+    setTimeout(function () { Lampa.Noty.show('UA Online v7 завантажено', { time: 6000 }); }, 1000);
   }
 
   if (window.appready) init();
