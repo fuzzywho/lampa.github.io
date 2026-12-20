@@ -193,23 +193,27 @@
   }
 
   // ---------- КНОПКА В КАРТОЧКЕ ----------
+  var ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10,8 16,12 10,16" fill="currentColor"/></svg>';
+
   function addButton(e, tries) {
     tries = tries || 0;
     var root = e.object.activity.render();
     if (root.find('.view--ua_online').length) return;
 
-    var btn = $('<div class="full-start__button selector view--ua_online"><span>Онлайн (UA)</span></div>');
+    // класс view--online — штатный для онлайн-источников: по нему Lampa включает кнопку в меню «Джерело»
+    var btn = $('<div class="full-start__button selector view--online view--ua_online">' + ICON + '<span>Онлайн (UA)</span></div>');
     btn.on('hover:enter', function () { start(e.data.movie); });
 
-    var anchor = root.find('.view--torrent, .view--trailer, .button--play, .full-start__button').first();
+    var torrent = root.find('.view--torrent').first();
+    var trailer = root.find('.view--trailer').first();
     var box = root.find('.full-start-new__buttons, .full-start__buttons, .buttons--container').first();
 
-    if (anchor.length) anchor.after(btn);
+    if (torrent.length) torrent.before(btn);
+    else if (trailer.length) trailer.before(btn);
     else if (box.length) box.append(btn);
     else if (tries < 5) return setTimeout(function () { addButton(e, tries + 1); }, 300);
     else return Lampa.Noty.show('UA Online: не знайдено блок кнопок');
 
-    // даём Lampa пересобрать навигацию по кнопкам
     try { Lampa.Controller.toggle(Lampa.Controller.enabled().name); } catch (err) {}
   }
 
