@@ -26,7 +26,7 @@
             return b + '/index.php?do=search&subaction=search&story=' + encodeURIComponent(q);
         },
         item: '.sres-wrap',
-        link: 'h2 a'
+        link: 'a.sres-wrap'
     },
     {
       name: 'Eneyida',
